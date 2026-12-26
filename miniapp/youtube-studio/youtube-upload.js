@@ -1,25 +1,91 @@
 const endpoint = 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status';
 const chunkBytes = 8 * 1024 * 1024;
 const temporary = new Set([408, 429, 500, 502, 503, 504]);
-const choices = new Set(['private', 'unlisted', 'public']);
+const visibilityOptions = new Set(['private', 'unlisted', 'public']);
+const audiences = new Set(['', 'yes', 'no']);
+const encoder = new TextEncoder();
 
-export function youtubeMetadata(info, visibility, audience) {
-  const title = info.title.trim();
-  const description = info.description.trim();
-  const tags = info.tags.split(',').map(tag => tag.trim()).filter(Boolean);
-  if (!title || title.length > 100 || /[<>]/.test(title)) throw Error('YouTube uchun 100 belgigacha video nomi kiriting.');
-  if (new TextEncoder().encode(description).length > 5000 || /[<>]/.test(description)) {
-    throw Error('YouTube tavsifini qisqartiring va burchak qavslarini olib tashlang.');
+function clean(value) {
+  return typeof value === 'string'
+    ? value.replace(/[<>]/g, char => char === '<' ? '‹' : '›').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim()
+    : '';
+}
+
+function limitBytes(value, bytes) {
+  let end = 0;
+  for (const char of value) {
+    bytes -= encoder.encode(char).length;
+    if (bytes < 0) break;
+    end += char.length;
   }
-  if (tags.map(tag => /\s/.test(tag) ? '"' + tag + '"' : tag).join(',').length > 500) {
-    throw Error('YouTube teglarini qisqartiring.');
+  return value.slice(0, end);
+}
+
+const limitTitle = value => Array.from(value).slice(0, 100).join('');
+
+function collectTags(value) {
+  const parts = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  const tags = new Map();
+  let length = 0;
+  for (const part of parts) {
+    const label = clean(part).replace(/\s+/g, ' ').slice(0, 60).trim();
+    const next = label.length + Number(tags.size > 0) + (/\s/.test(label) ? 2 : 0);
+    const key = label.toLowerCase();
+    if (!label || tags.has(key) || length + next > 500) continue;
+    tags.set(key, label);
+    length += next;
   }
-  if (!choices.has(visibility)) throw Error('Video ko‘rinishini tanlang.');
-  if (audience !== 'yes' && audience !== 'no') throw Error('Video bolalar uchun mo‘ljallanganini belgilang.');
+  return [...tags.values()];
+}
+
+export function youtubeUploadDefaults(preferences = {}) {
   return {
-    snippet: { title, description, tags },
-    status: { privacyStatus: visibility, selfDeclaredMadeForKids: audience === 'yes' },
+    visibility: visibilityOptions.has(preferences?.visibility) ? preferences.visibility : 'private',
+    audience: audiences.has(preferences?.audience) ? preferences.audience : '',
   };
+}
+
+export function youtubeDraft(project, authored, durationMs) {
+  const title = clean(authored?.title) || clean(project.globalTitle) || clean(project.title) || 'Untitled Video';
+  const textless = project.silent === true && project.scenes.every(scene =>
+    !scene.subtitle && scene.objects.every(object => object.type !== 'text' && object.type !== 'formula'));
+  const shorts = durationMs <= 180_000 && ['9:16', '4:5', '1:1'].includes(project.format);
+  const education = ['lesson', 'variant'].includes(project.mode) || Boolean(project.scienceSubject)
+    || project.scenes.some(scene => scene.objects.some(object => object.type === 'formula'));
+  const defaultCategory = education ? '27' : textless ? '1' : '24';
+  const requestedCategory = (typeof authored?.categoryId === 'number' || typeof authored?.categoryId === 'string')
+    ? String(authored.categoryId) : '';
+  const categoryId = /^(?:1|22|24|26|27|28)$/.test(requestedCategory) ? requestedCategory : defaultCategory;
+  const language = clean(authored?.language) || (project.globalTitle ? 'en' : textless ? '' : project.language);
+  const topic = { math: 'math', physics: 'physics', chemistry: 'chemistry', biology: 'biology' }[project.scienceSubject];
+  const story = clean(project.answer) || clean(project.scenes[0]?.subtitle) || clean(project.scenes[0]?.narration);
+  const genre = textless ? ['wordless animation', 'animated short'] : education ? ['education', 'visual explanation'] : [];
+  const hashtags = [shorts ? '#Shorts' : '', textless ? '#WordlessAnimation' : ''].filter(Boolean).join(' ');
+  const description = clean(authored?.description) || [story, hashtags].filter(Boolean).join('\n\n');
+  const suggested = [title, ...genre, topic, shorts ? 'YouTube Shorts' : ''];
+  return {
+    title: limitTitle(title),
+    description: limitBytes(description, 5000),
+    tags: collectTags(authored?.tags ?? suggested).join(', '),
+    categoryId,
+    language: /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language) ? language : '',
+  };
+}
+
+export function youtubeMetadata(info, preferences) {
+  const { visibility, audience } = youtubeUploadDefaults(preferences);
+  const snippet = {
+    title: limitTitle(clean(info.title)) || 'Untitled Video',
+    description: limitBytes(clean(info.description), 5000),
+    tags: collectTags(info.tags),
+    categoryId: info.categoryId,
+  };
+  if (info.language) snippet.defaultLanguage = info.language;
+  const status = { privacyStatus: visibility };
+  if (audience) {
+    status.selfDeclaredMadeForKids = audience === 'yes';
+  }
+  return { snippet, status };
 }
 
 function sessionUrl(value) {
@@ -66,7 +132,8 @@ export async function uploadYoutube(file, { token, metadata, signal, resume, onS
   if (resume) {
     url = sessionUrl(resume);
   } else {
-    const start = await send(endpoint, {
+    const notify = metadata.status.privacyStatus === 'public';
+    const start = await send(endpoint + '&notifySubscribers=' + notify, {
       method: 'POST', headers: {
         ...authorization, 'Content-Type': 'application/json; charset=utf-8',
         'X-Upload-Content-Type': file.type, 'X-Upload-Content-Length': String(file.size),

@@ -67,20 +67,23 @@
         <h2 id="output-heading">YouTube’ga tayyorlash</h2>
         <button type="button" id="upload-youtube" class="button primary">YouTube’ga yuklash</button>
         <p id="upload-hint" class="detail upload-hint">Yuklash uchun JSON ssenariy oching.</p>
-        <fieldset id="settings" disabled>
-          <label for="title">Video nomi</label>
-          <input id="title" type="text" maxlength="100" autocomplete="off">
-          <label for="description">Tavsif</label>
-          <textarea id="description" rows="3" maxlength="5000"></textarea>
-          <label for="tags">Teglar</label>
-          <input id="tags" type="text" maxlength="500" placeholder="Vergul bilan ajrating" autocomplete="off">
-          <label for="quality">Eksport sifati</label>
-          <select id="quality"><option value="1080">1080p</option><option value="720">720p</option><option value="540">540p</option></select>
-        </fieldset>
+        <details class="metadata-controls">
+          <summary>Avtomatik video ma’lumotlari</summary>
+          <fieldset id="settings" disabled>
+            <label for="title">Video nomi</label>
+            <input id="title" type="text" maxlength="100" autocomplete="off">
+            <label for="description">Tavsif</label>
+            <textarea id="description" rows="3" maxlength="5000"></textarea>
+            <label for="tags">Teglar</label>
+            <input id="tags" type="text" maxlength="500" placeholder="Vergul bilan ajrating" autocomplete="off">
+            <label for="quality">Eksport sifati</label>
+            <select id="quality"><option value="1080">1080p</option><option value="720">720p</option><option value="540">540p</option></select>
+          </fieldset>
+        </details>
         <p id="audio-summary" class="detail" hidden></p>
         <input id="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
         <details id="youtube-controls" class="youtube-controls">
-          <summary>YouTube’ga avtomatik yuklash</summary>
+          <summary>YouTube yuklash sozlamalari</summary>
           <div class="youtube-options">
             <button type="button" id="connect-youtube" class="button secondary" disabled>YouTube kanaliga ulanish</button>
             <p id="youtube-connection" class="detail" role="status"></p>
@@ -92,10 +95,10 @@
               <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Google Cloud sozlamalari ↗</a>
             </details>
             <fieldset id="youtube-settings" disabled>
-              <label for="youtube-visibility">Video ko‘rinishi</label>
+              <label for="youtube-visibility">Standart video ko‘rinishi</label>
               <select id="youtube-visibility"><option value="private">Shaxsiy</option><option value="unlisted">Havolasi borlar uchun</option><option value="public">Hamma uchun</option></select>
-              <label for="youtube-audience">Bolalar uchun mo‘ljallanganmi?</label>
-              <select id="youtube-audience"><option value="">Auditoriyani tanlang</option><option value="yes">Ha</option><option value="no">Yo‘q</option></select>
+              <label for="youtube-audience">Standart auditoriya</label>
+              <select id="youtube-audience"><option value="">Kanal sozlamasi</option><option value="yes">Bolalar uchun</option><option value="no">Bolalar uchun mo‘ljallanmagan</option></select>
               <label class="check-option"><input id="youtube-auto" type="checkbox"> MP4 tayyor bo‘lganda yuklash</label>
             </fieldset>
           </div>

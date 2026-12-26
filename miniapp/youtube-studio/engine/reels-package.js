@@ -113,7 +113,8 @@ export async function parseReelPackage(file){
   for(const o of project.scenes.flatMap(s=>s.objects).filter(o=>o.type==='image')){
    if(!Object.hasOwn(assets,o.asset))assets[o.asset]=await getMedia(o.asset,'image');
   }
-  result.push({id:row.id,project,audio,assets,...(audioMetadataRemoved?{audioMetadataRemoved:true}:{})});
+  const youtube=row.youtube;
+  result.push({id:row.id,project,audio,assets,...(youtube&&typeof youtube==='object'&&!Array.isArray(youtube)?{youtube}:{}),...(audioMetadataRemoved?{audioMetadataRemoved:true}:{})});
  }
  return result;
 }

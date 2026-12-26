@@ -28,7 +28,7 @@ export function loadIdentity() {
   return library;
 }
 
-export function connectYoutube(identity, clientId) {
+export function connectYoutube(identity, clientId, { chooseAccount = true } = {}) {
   if (!validClientId(clientId)) throw Error('Web application turidagi Google OAuth Client ID’ni kiriting.');
   return new Promise((resolve, reject) => {
     const client = identity.initTokenClient({
@@ -57,6 +57,6 @@ export function connectYoutube(identity, clientId) {
           : 'Google ulanish oynasi ochilmadi. Brauzerda qalqib chiquvchi oynaga ruxsat bering.'));
       },
     });
-    client.requestAccessToken({ prompt: 'select_account' });
+    client.requestAccessToken({ prompt: chooseAccount ? 'select_account' : '' });
   });
 }

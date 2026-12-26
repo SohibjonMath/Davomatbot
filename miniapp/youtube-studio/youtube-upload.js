@@ -1,9 +1,32 @@
 const endpoint = 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status';
 const chunkBytes = 8 * 1024 * 1024;
+const maxVideoBytes = 256 * 1024 ** 3;
 const temporary = new Set([408, 429, 500, 502, 503, 504]);
 const visibilityOptions = new Set(['private', 'unlisted', 'public']);
 const audiences = new Set(['', 'yes', 'no']);
 const encoder = new TextEncoder();
+const videoTypes = new Map(Object.entries({
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+  avi: 'video/x-msvideo', mpg: 'video/mpeg', mpeg: 'video/mpeg', mpeg4: 'video/mp4',
+  mpegps: 'video/mpeg', flv: 'video/x-flv', wmv: 'video/x-ms-wmv',
+  '3gp': 'video/3gpp', '3gpp': 'video/3gpp',
+}));
+
+export function uploadVideoType(file) {
+  if (!(file instanceof Blob)) return '';
+  const ext = file.name?.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+  const mime = file.type.split(';', 1)[0];
+  if (mime.startsWith('audio/')) return '';
+  return videoTypes.get(ext) || (/^video\/[a-z0-9.+-]+$/i.test(mime) ? mime : '');
+}
+
+export function checkVideoFile(file) {
+  const type = uploadVideoType(file);
+  if (!type) throw Error('MP4, MOV, WebM yoki boshqa video faylni tanlang.');
+  if (!file.size) throw Error('Video fayli bo‘sh.');
+  if (file.size > maxVideoBytes) throw Error('Video fayli YouTube yuklash hajmi chegarasidan katta.');
+  return type;
+}
 
 function clean(value) {
   return typeof value === 'string'
@@ -58,7 +81,7 @@ export function youtubeDraft(project, authored, durationMs) {
   const categoryId = /^(?:1|22|24|26|27|28)$/.test(requestedCategory) ? requestedCategory : defaultCategory;
   const language = clean(authored?.language) || (project.globalTitle ? 'en' : textless ? '' : project.language);
   const topic = { math: 'math', physics: 'physics', chemistry: 'chemistry', biology: 'biology' }[project.scienceSubject];
-  const story = clean(project.answer) || clean(project.scenes[0]?.subtitle) || clean(project.scenes[0]?.narration);
+  const story = clean(project.answer) || clean(project.scenes[0]?.subtitle) || clean(project.scenes[0]?.narration) || title;
   const genre = textless ? ['wordless animation', 'animated short'] : education ? ['education', 'visual explanation'] : [];
   const hashtags = [shorts ? '#Shorts' : '', textless ? '#WordlessAnimation' : ''].filter(Boolean).join(' ');
   const description = clean(authored?.description) || [story, hashtags].filter(Boolean).join('\n\n');
@@ -122,7 +145,7 @@ function delay(ms, signal) {
 }
 
 export async function uploadYoutube(file, { token, metadata, signal, resume, onSession, onProgress } = {}) {
-  if (!(file instanceof Blob) || !file.size || file.type !== 'video/mp4') throw Error('Yuklash uchun MP4 tayyorlang.');
+  const mediaType = checkVideoFile(file);
   const authorization = { Authorization: 'Bearer ' + token };
   const send = (url, options) => fetch(url, {
     ...options, signal: AbortSignal.any([AbortSignal.timeout(120_000), ...(signal ? [signal] : [])]),
@@ -136,7 +159,7 @@ export async function uploadYoutube(file, { token, metadata, signal, resume, onS
     const start = await send(endpoint + '&notifySubscribers=' + notify, {
       method: 'POST', headers: {
         ...authorization, 'Content-Type': 'application/json; charset=utf-8',
-        'X-Upload-Content-Type': file.type, 'X-Upload-Content-Length': String(file.size),
+        'X-Upload-Content-Type': mediaType, 'X-Upload-Content-Length': String(file.size),
       },
       body: JSON.stringify(metadata),
     });
@@ -156,10 +179,10 @@ export async function uploadYoutube(file, { token, metadata, signal, resume, onS
       response = await send(url, {
         method: 'PUT', headers: {
           ...authorization,
-          'Content-Type': file.type,
+          'Content-Type': mediaType,
           'Content-Range': probe ? `bytes */${file.size}` : `bytes ${offset}-${end - 1}/${file.size}`,
         },
-        body: probe ? new Uint8Array(0) : file.slice(offset, end, file.type),
+        body: probe ? new Uint8Array(0) : file.slice(offset, end, mediaType),
       });
     } catch (error) {
       signal?.throwIfAborted();

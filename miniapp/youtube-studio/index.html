@@ -17,10 +17,15 @@
   </header>
   <main>
     <div class="intro">
-      <div><h1>Video tayyorlash</h1><p>JSON ssenariyni yuklang, sahnalarni ko‘ring va YouTube uchun MP4 tayyorlang.</p></div>
-      <label class="button import-button"><span aria-hidden="true">↑</span> JSON yoki ZIP ochish
-        <input id="import" type="file" accept=".json,.zip">
-      </label>
+      <div><h1>Video tayyorlash</h1><p>JSON ssenariydan video yarating yoki tayyor videoni YouTube’ga yuboring.</p></div>
+      <div class="intro-actions">
+        <label class="button import-button"><span aria-hidden="true">↑</span> JSON yoki ZIP ochish
+          <input id="import" type="file" accept=".json,.zip">
+        </label>
+        <label class="button secondary import-button import-video">Video fayl ochish
+          <input id="video-import" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.avi,.mpg,.mpeg,.mpeg4,.mpegps,.wmv,.flv,.3gp,.3gpp">
+        </label>
+      </div>
     </div>
     <div id="status" role="status" aria-live="polite"></div>
     <div class="workspace">
@@ -53,8 +58,10 @@
           <span id="format"></span>
         </div>
         <div id="stage" class="stage">
-          <div id="empty-stage" class="empty-stage"><span class="empty-icon" aria-hidden="true"></span><strong>Video ssenariysini oching</strong><span>JSON faylini shu yerga tashlang yoki namunani tanlang.</span></div>
+          <div id="empty-stage" class="empty-stage"><span class="empty-icon" aria-hidden="true"></span><strong>Ssenariy yoki tayyor videoni oching</strong><span>Faylni shu yerga tashlash ham mumkin.</span></div>
           <canvas id="frame" aria-label="Video kadri" hidden></canvas>
+          <video id="video-preview" aria-label="Tayyor videoni ko‘rib chiqish" controls playsinline preload="metadata" hidden></video>
+          <p id="video-preview-error" class="empty-stage" role="status" hidden>Brauzer bu videoni ijro eta olmadi. Faylni YouTube’ga yuborish mumkin.</p>
         </div>
         <div id="transport" class="transport" hidden>
           <button type="button" id="play" aria-label="Ijro etish" title="Ijro etish">▶</button>
@@ -66,7 +73,7 @@
       <section class="card output" aria-labelledby="output-heading">
         <h2 id="output-heading">YouTube’ga tayyorlash</h2>
         <button type="button" id="upload-youtube" class="button primary">YouTube’ga yuklash</button>
-        <p id="upload-hint" class="detail upload-hint">Yuklash uchun JSON ssenariy oching.</p>
+        <p id="upload-hint" class="detail upload-hint">Tayyor video yoki JSON ssenariy oching.</p>
         <details class="metadata-controls">
           <summary>Avtomatik video ma’lumotlari</summary>
           <fieldset id="settings" disabled>
@@ -76,8 +83,10 @@
             <textarea id="description" rows="3" maxlength="5000"></textarea>
             <label for="tags">Teglar</label>
             <input id="tags" type="text" maxlength="500" placeholder="Vergul bilan ajrating" autocomplete="off">
-            <label for="quality">Eksport sifati</label>
-            <select id="quality"><option value="1080">1080p</option><option value="720">720p</option><option value="540">540p</option></select>
+            <div id="export-quality">
+              <label for="quality">Eksport sifati</label>
+              <select id="quality"><option value="1080">1080p</option><option value="720">720p</option><option value="540">540p</option></select>
+            </div>
           </fieldset>
         </details>
         <p id="audio-summary" class="detail" hidden></p>
@@ -99,7 +108,7 @@
               <select id="youtube-visibility"><option value="private">Shaxsiy</option><option value="unlisted">Havolasi borlar uchun</option><option value="public">Hamma uchun</option></select>
               <label for="youtube-audience">Standart auditoriya</label>
               <select id="youtube-audience"><option value="">Kanal sozlamasi</option><option value="yes">Bolalar uchun</option><option value="no">Bolalar uchun mo‘ljallanmagan</option></select>
-              <label class="check-option"><input id="youtube-auto" type="checkbox"> MP4 tayyor bo‘lganda yuklash</label>
+              <label class="check-option" id="youtube-auto-option"><input id="youtube-auto" type="checkbox"> MP4 tayyor bo‘lganda yuklash</label>
             </fieldset>
           </div>
         </details>

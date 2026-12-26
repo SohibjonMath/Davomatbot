@@ -32,6 +32,7 @@ h3 { font-size: .76rem; font-weight: 650; color: var(--muted); margin-bottom: .5
 .studio-link:hover, #source:hover { color: white; text-decoration: underline; }
 main { max-width: 1500px; margin: auto; padding: 2.7rem clamp(1rem, 4vw, 4rem) 2rem; }
 .intro { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+.intro-actions { display: flex; flex-wrap: wrap; gap: .55rem; flex: none; }
 h1 { font-size: clamp(1.95rem, 4vw, 2.95rem); letter-spacing: -.045em; line-height: 1.02; }
 .intro p { margin-top: .6rem; color: var(--muted); font-size: .94rem; }
 .button {
@@ -44,6 +45,7 @@ h1 { font-size: clamp(1.95rem, 4vw, 2.95rem); letter-spacing: -.045em; line-heig
 .import-button input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .secondary { background: #27272c; border: 1px solid #38383f; color: #e5e2e8; }
 .secondary:hover:enabled { background: #34343a; }
+.import-video:hover { background: #34343a; }
 #status { min-height: 22px; margin: .65rem 0; color: var(--muted); font-size: .83rem; }
 #status[data-error="true"] { color: #ff9aaa; }
 .workspace { display: grid; grid-template-columns: minmax(146px, .8fr) minmax(300px, 2.95fr) minmax(220px, 1.12fr); gap: 1rem; align-items: start; }
@@ -68,7 +70,7 @@ h1 { font-size: clamp(1.95rem, 4vw, 2.95rem); letter-spacing: -.045em; line-heig
   height: clamp(260px, 52vh, 530px); padding: .8rem; position: relative;
 }
 .stage[data-drop="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-.stage canvas { position: absolute; inset: .8rem; width: calc(100% - 1.6rem); height: calc(100% - 1.6rem); object-fit: contain; }
+.stage canvas, .stage video { position: absolute; inset: .8rem; width: calc(100% - 1.6rem); height: calc(100% - 1.6rem); object-fit: contain; }
 .empty-stage { color: var(--muted); text-align: center; display: grid; justify-items: center; gap: .55rem; padding: 1rem; font-size: .88rem; }
 .empty-stage strong { color: #e7e3e9; font-size: 1.07rem; }
 .empty-icon { width: 48px; height: 35px; border-radius: 10px; background: #34232b; margin-bottom: .25rem; }

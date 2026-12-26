@@ -28,3 +28,11 @@ export const saveExport = (id, value) => transaction('exports', 'readwrite', tx 
 export const removeExport = id => transaction('exports', 'readwrite', tx => tx.objectStore('exports').delete(id));
 export const loadYoutubeUpload = key => loadExport('youtube-result:' + key);
 export const saveYoutubeUpload = (key, result) => saveExport('youtube-result:' + key, result);
+
+const musicPrefix = 'music-library:';
+export const loadMusicLibrary = () => transaction('exports', 'readonly', tx =>
+  tx.objectStore('exports').getAll(IDBKeyRange.bound(musicPrefix, musicPrefix + '\uffff')));
+export const saveMusicTracks = tracks => transaction('exports', 'readwrite', tx => {
+  const store = tx.objectStore('exports');
+  for (const track of tracks) store.put(track, musicPrefix + track.id);
+});

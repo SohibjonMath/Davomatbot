@@ -1,4 +1,7 @@
-import { loadProjects, saveProjects, loadExport, saveExport, removeExport, loadYoutubeUpload, saveYoutubeUpload } from './storage.js';
+import {
+  loadProjects, saveProjects, loadExport, saveExport, removeExport, loadYoutubeUpload, saveYoutubeUpload,
+  loadMusicLibrary, saveMusicTracks,
+} from './storage.js';
 import { parseReelPackage } from './engine/reels-package.js';
 import { MUSIC_KEY, subtitleFile, validateReel } from './engine/reels-model.js';
 import {
@@ -30,10 +33,13 @@ let sessionTimer = 0;
 let youtubeResult = null;
 let pendingUpload = null;
 let uploading = false;
+let musicLibrary = [];
 const clientIdStorage = 'youtube-studio:oauth-client';
 
 const youtubeKey = item => `${item.id}:${item.audioRevision ?? 0}:${item.quality}`;
 const connected = () => Boolean(youtubeSession && youtubeSession.expiresAt > Date.now() + 15_000);
+const musicId = file => file instanceof File ? `${file.name}:${file.size}:${file.lastModified}` : '';
+const trackName = file => file.name.replace(/\.[^.]+$/, '');
 
 function report(message = '', error = false) {
   elements.status.textContent = message;
@@ -69,7 +75,8 @@ function refreshControls() {
   elements.details.disabled = busy || !loaded;
   elements.play.disabled = busy;
   elements.seek.disabled = busy;
-  elements['music-settings'].disabled = busy || !loaded;
+  elements['music-settings'].disabled = busy;
+  elements['music-library'].disabled = busy || !loaded;
   elements['connect-youtube'].disabled = busy || identityLoading;
   elements['youtube-client'].disabled = busy;
   elements['youtube-settings'].disabled = busy || !loaded || !connected();
@@ -214,12 +221,15 @@ function renderScenes() {
 }
 
 function renderMusic() {
-  const track = active.project.musicTrack;
-  const file = active.audio[MUSIC_KEY];
-  elements['music-settings'].hidden = false;
-  elements.music.textContent = file ? 'Musiqani almashtirish' : 'Musiqa qo‘shish';
+  const track = active?.project.musicTrack;
+  const file = active?.audio[MUSIC_KEY];
+  elements['saved-music'].hidden = !musicLibrary.length;
+  const options = musicLibrary.map(({ id, file }) => new Option(trackName(file), id));
+  elements['music-library'].replaceChildren(new Option('Musiqa tanlang', ''), ...options);
+  const id = musicId(file);
+  elements['music-library'].value = musicLibrary.some(item => item.id === id) ? id : '';
   elements['music-track'].hidden = !file;
-  elements['music-name'].textContent = file?.name || 'Paketdagi musiqa';
+  elements['music-name'].textContent = file?.name ? trackName(file) : 'Paketdagi musiqa';
   elements['music-volume'].value = Math.round((track?.volume ?? .25) * 100);
   elements['music-level'].value = elements['music-volume'].value + '%';
   elements['music-loop'].checked = track?.loop === true;
@@ -307,10 +317,10 @@ function chooseAudio(target) {
   elements.audio.click();
 }
 
-async function addAudio(target, file) {
+async function addAudio(target, file, savedBuffer) {
   if (!active || !target || !file) return;
   report('Audio tekshirilmoqda…');
-  const decoded = await decodeAudio({ [target]: file });
+  const decoded = savedBuffer ? { [target]: savedBuffer } : await decodeAudio({ [target]: file });
   if (!audible(decoded[target])) throw Error('Audio faylida eshitiladigan ovoz yo‘q.');
   const previous = active.project.musicTrack;
   const project = target === MUSIC_KEY
@@ -322,6 +332,36 @@ async function addAudio(target, file) {
   const buffers = { ...prepared.buffers, ...decoded };
   await updateAudio(project, { ...active.audio, [target]: file }, buffers);
   report(target === MUSIC_KEY ? 'Fon musiqasi saqlandi.' : 'Sahna ovozi saqlandi.');
+}
+
+async function importMusic(files) {
+  report('Musiqa fayllari tekshirilmoqda…');
+  const tracks = [];
+  let singleBuffer;
+  const skipped = [];
+  for (const file of files) {
+    try {
+      const decoded = await decodeAudio({ [MUSIC_KEY]: file });
+      tracks.push({ id: musicId(file), file });
+      if (files.length === 1) singleBuffer = decoded[MUSIC_KEY];
+    } catch (error) {
+      if (files.length === 1) throw error;
+      skipped.push(file.name);
+    }
+  }
+  if (!tracks.length) throw Error('Tanlangan fayllardan eshitiladigan audio topilmadi.');
+
+  await saveMusicTracks(tracks);
+  const known = new Map(musicLibrary.map(item => [item.id, item]));
+  for (const track of tracks) known.set(track.id, track);
+  musicLibrary = [...known.values()];
+  renderMusic();
+  if (singleBuffer && active) {
+    await addAudio(MUSIC_KEY, tracks[0].file, singleBuffer);
+    return;
+  }
+  const status = `${tracks.length} ta trek kutubxonaga qo‘shildi.`;
+  report(skipped.length ? status + ' Ochilmadi · ' + skipped.join(', ') : status, Boolean(skipped.length));
 }
 
 async function updateAudio(project, audio, buffers) {
@@ -578,7 +618,20 @@ elements.stage.addEventListener('drop', event => {
 });
 elements.play.addEventListener('click', play);
 elements.seek.addEventListener('input', () => { stop(); draw(Number(elements.seek.value)); });
-elements.music.addEventListener('click', () => chooseAudio(MUSIC_KEY));
+elements.music.addEventListener('click', () => elements['music-files'].click());
+elements['music-files'].addEventListener('change', () => {
+  const files = Array.from(elements['music-files'].files);
+  elements['music-files'].value = '';
+  if (files.length) work(() => importMusic(files));
+});
+elements['music-library'].addEventListener('change', () => {
+  const track = musicLibrary.find(item => item.id === elements['music-library'].value);
+  if (track) work(async () => {
+    try { await addAudio(MUSIC_KEY, track.file); }
+    finally { renderMusic(); }
+  });
+  else renderMusic();
+});
 elements.audio.addEventListener('change', () => work(() => addAudio(audioTarget, elements.audio.files[0])));
 elements['music-volume'].addEventListener('input', () => {
   elements['music-level'].value = elements['music-volume'].value + '%';
@@ -621,8 +674,11 @@ elements.details.addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
 await work(async () => {
-  projects = (await loadProjects()).sort((a, b) => b.created - a.created);
+  const [stored, tracks] = await Promise.all([loadProjects(), loadMusicLibrary()]);
+  projects = stored.sort((a, b) => b.created - a.created);
+  musicLibrary = tracks;
   renderLibrary();
+  renderMusic();
   const recent = projects.find(item => item.id === localStorage.getItem('youtube-studio:last-project'));
   if (recent ?? projects[0]) await openProject(recent ?? projects[0]);
 });

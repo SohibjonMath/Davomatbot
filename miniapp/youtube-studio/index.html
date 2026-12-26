@@ -64,8 +64,13 @@
         </fieldset>
         <p id="audio-summary" class="detail" hidden></p>
         <input id="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
-        <fieldset id="music-settings" class="music-settings" hidden>
+        <fieldset id="music-settings" class="music-settings">
           <legend>Fon musiqasi</legend>
+          <input id="music-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" multiple hidden>
+          <div id="saved-music" hidden>
+            <label for="music-library">Saqlangan treklar</label>
+            <select id="music-library" disabled><option value="">Musiqa tanlang</option></select>
+          </div>
           <button type="button" id="music" class="button secondary">Musiqa qo‘shish</button>
           <div id="music-track" hidden>
             <p id="music-name" class="detail"></p>

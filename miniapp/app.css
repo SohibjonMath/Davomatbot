@@ -6,8 +6,6 @@ button:disabled{opacity:.5;cursor:default}.hidden{display:none!important}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:15px 14px;background:var(--navy);color:white}
 .top>div{min-width:0;flex:1}.top h1{font-size:20px;line-height:1.2;font-weight:700;margin:0;overflow-wrap:anywhere}.top small{display:block;margin-top:4px;color:#c9d5e6;font-size:11px}
 .tag{border:1px solid #5f7391;border-radius:3px;padding:6px 8px;font-size:10px;white-space:nowrap;flex-shrink:0}
-.studio-link{display:inline-flex;align-items:center;min-height:36px;color:inherit;text-decoration:none;font-size:11px}
-.studio-link:hover,.studio-link:focus-visible{background:#1e4070;text-decoration:underline}
 .layout{width:100%;max-width:920px;min-width:0;margin:0 auto;padding:13px 10px 110px;overflow-x:clip}
 .layout>*{min-width:0;max-width:100%}
 .card{background:white;border:1px solid var(--border);border-radius:5px;padding:13px;margin:0 0 12px;min-width:0;max-width:100%;overflow-wrap:anywhere}

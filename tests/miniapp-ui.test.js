@@ -1,6 +1,6 @@
 const fs=require('fs');
 const assert=require('assert');
-const html=fs.readFileSync('miniapp/index.html','utf8');
+const html=fs.readFileSync('miniapp/davomat/index.html','utf8');
 const app=fs.readFileSync('miniapp/app.js','utf8');
 const appCss=fs.readFileSync('miniapp/app.css','utf8');
 const sections=fs.readFileSync('miniapp/sections.js','utf8');

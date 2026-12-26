@@ -34,6 +34,7 @@ let youtubeResult = null;
 let pendingUpload = null;
 let uploading = false;
 let musicLibrary = [];
+let nextMusic = null;
 const clientIdStorage = 'youtube-studio:oauth-client';
 
 const youtubeKey = item => `${item.id}:${item.audioRevision ?? 0}:${item.quality}`;
@@ -76,11 +77,15 @@ function refreshControls() {
   elements.play.disabled = busy;
   elements.seek.disabled = busy;
   elements['music-settings'].disabled = busy;
-  elements['music-library'].disabled = busy || !loaded;
   elements['connect-youtube'].disabled = busy || identityLoading;
   elements['youtube-client'].disabled = busy;
   elements['youtube-settings'].disabled = busy || !loaded || !connected();
-  elements['upload-youtube'].disabled = busy || !output || !connected() || Boolean(youtubeResult);
+  elements['upload-youtube'].disabled = busy || Boolean(youtubeResult);
+  elements['upload-hint'].textContent = youtubeResult
+    ? 'Bu video YouTube’ga yuklangan.'
+    : !loaded ? 'Yuklash uchun JSON ssenariy oching.'
+      : !connected() ? 'Yuklash uchun YouTube kanaliga ulaning.'
+        : output ? 'Tayyor MP4 YouTube’ga yuboriladi.' : 'MP4 tayyorlanadi va YouTube’ga yuboriladi.';
   elements['youtube-auto'].disabled = Boolean(youtubeResult);
   elements.render.textContent = elements['youtube-auto'].checked && connected() && !youtubeResult
     ? 'MP4 tayyorlash va YouTube’ga yuklash' : 'MP4 tayyorlash';
@@ -223,16 +228,33 @@ function renderScenes() {
 function renderMusic() {
   const track = active?.project.musicTrack;
   const file = active?.audio[MUSIC_KEY];
-  elements['saved-music'].hidden = !musicLibrary.length;
-  const options = musicLibrary.map(({ id, file }) => new Option(trackName(file), id));
-  elements['music-library'].replaceChildren(new Option('Musiqa tanlang', ''), ...options);
-  const id = musicId(file);
-  elements['music-library'].value = musicLibrary.some(item => item.id === id) ? id : '';
+  const selected = active ? musicId(file) : nextMusic?.id;
+  const choices = musicLibrary.map(item => {
+    const choice = button(trackName(item.file), 'button secondary track-choice', () => selectMusic(item));
+    choice.setAttribute('aria-pressed', String(item.id === selected));
+    return choice;
+  });
+  elements['music-library'].replaceChildren(...choices);
+  if (!choices.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Bu brauzer kutubxonasiga MP3 qo‘shing.';
+    elements['music-library'].append(empty);
+  }
   elements['music-track'].hidden = !file;
   elements['music-name'].textContent = file?.name ? trackName(file) : 'Paketdagi musiqa';
   elements['music-volume'].value = Math.round((track?.volume ?? .25) * 100);
   elements['music-level'].value = elements['music-volume'].value + '%';
   elements['music-loop'].checked = track?.loop === true;
+}
+
+function selectMusic(item) {
+  if (!active) {
+    nextMusic = item;
+    renderMusic();
+    report(trackName(item.file) + ' keyingi loyiha uchun tanlandi.');
+    return;
+  }
+  if (musicId(active.audio[MUSIC_KEY]) !== item.id) work(() => addAudio(MUSIC_KEY, item.file));
 }
 
 function showYoutubeResult(result) {
@@ -289,6 +311,12 @@ async function openProject(item) {
   renderLibrary();
   renderScenes();
   draw(Math.min(700, rows[0].endMs / 2));
+  const queuedMusic = nextMusic;
+  nextMusic = null;
+  if (queuedMusic && !audio[MUSIC_KEY]) {
+    await addAudio(MUSIC_KEY, queuedMusic.file);
+    return;
+  }
   report(output ? 'Eksport qilingan MP4 saqlangan.' : '');
 }
 
@@ -511,8 +539,32 @@ async function uploadPrepared() {
   }
 }
 
-async function render() {
-  const upload = elements['youtube-auto'].checked && !youtubeResult ? requestedUpload() : null;
+async function requestManualUpload() {
+  if (!active) {
+    report('Avval JSON yoki ZIP ssenariy oching.', true);
+    elements.import.focus();
+    return;
+  }
+  if (!connected()) {
+    elements['youtube-controls'].open = true;
+    if (identity) {
+      await work(signInYoutube);
+    } else {
+      await prepareIdentity();
+      elements['connect-youtube'].focus();
+    }
+    return;
+  }
+  if (!elements['youtube-audience'].value) {
+    elements['youtube-controls'].open = true;
+    elements['youtube-audience'].focus();
+    return;
+  }
+  await work(output ? uploadPrepared : () => render(true));
+}
+
+async function render(uploadAfter = false) {
+  const upload = (uploadAfter || elements['youtube-auto'].checked) && !youtubeResult ? requestedUpload() : null;
   const { project, quality } = active;
   const { buffers, images, rows } = prepared;
   assertMusic(project, buffers, rows.at(-1).endMs);
@@ -624,14 +676,6 @@ elements['music-files'].addEventListener('change', () => {
   elements['music-files'].value = '';
   if (files.length) work(() => importMusic(files));
 });
-elements['music-library'].addEventListener('change', () => {
-  const track = musicLibrary.find(item => item.id === elements['music-library'].value);
-  if (track) work(async () => {
-    try { await addAudio(MUSIC_KEY, track.file); }
-    finally { renderMusic(); }
-  });
-  else renderMusic();
-});
 elements.audio.addEventListener('change', () => work(() => addAudio(audioTarget, elements.audio.files[0])));
 elements['music-volume'].addEventListener('input', () => {
   elements['music-level'].value = elements['music-volume'].value + '%';
@@ -653,7 +697,7 @@ elements['youtube-controls'].addEventListener('toggle', () => {
 });
 elements['connect-youtube'].addEventListener('click', () => work(signInYoutube));
 elements['youtube-auto'].addEventListener('change', refreshControls);
-elements['upload-youtube'].addEventListener('click', () => work(uploadPrepared));
+elements['upload-youtube'].addEventListener('click', requestManualUpload);
 elements.render.addEventListener('click', () => work(render));
 elements.cancel.addEventListener('click', () => {
   elements.cancel.disabled = true;

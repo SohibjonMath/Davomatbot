@@ -33,6 +33,19 @@
           <button type="button" data-example="video.json">Oddiy video <span>16:9</span></button>
           <a id="source" href="./examples/shorts.json" download>Namuna JSON’ini olish ↓</a>
         </div>
+        <fieldset id="music-settings" class="music-settings">
+          <legend>Tayyor musiqalar</legend>
+          <input id="music-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" multiple hidden>
+          <div id="music-library" class="music-library" aria-label="Saqlangan treklar"></div>
+          <button type="button" id="music" class="button secondary">MP3 qo‘shish</button>
+          <div id="music-track" hidden>
+            <p id="music-name" class="detail"></p>
+            <label for="music-volume">Musiqa balandligi <output id="music-level" for="music-volume"></output></label>
+            <input id="music-volume" type="range" min="0" max="100" value="25">
+            <label class="check-option"><input id="music-loop" type="checkbox"> Video oxirigacha takrorlash</label>
+            <button type="button" id="remove-music" class="button secondary">Musiqani olib tashlash</button>
+          </div>
+        </fieldset>
       </aside>
       <section class="card preview" aria-labelledby="preview-heading">
         <div class="card-heading">
@@ -52,6 +65,8 @@
       </section>
       <section class="card output" aria-labelledby="output-heading">
         <h2 id="output-heading">YouTube’ga tayyorlash</h2>
+        <button type="button" id="upload-youtube" class="button primary">YouTube’ga yuklash</button>
+        <p id="upload-hint" class="detail upload-hint">Yuklash uchun JSON ssenariy oching.</p>
         <fieldset id="settings" disabled>
           <label for="title">Video nomi</label>
           <input id="title" type="text" maxlength="100" autocomplete="off">
@@ -64,22 +79,6 @@
         </fieldset>
         <p id="audio-summary" class="detail" hidden></p>
         <input id="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
-        <fieldset id="music-settings" class="music-settings">
-          <legend>Fon musiqasi</legend>
-          <input id="music-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" multiple hidden>
-          <div id="saved-music" hidden>
-            <label for="music-library">Saqlangan treklar</label>
-            <select id="music-library" disabled><option value="">Musiqa tanlang</option></select>
-          </div>
-          <button type="button" id="music" class="button secondary">Musiqa qo‘shish</button>
-          <div id="music-track" hidden>
-            <p id="music-name" class="detail"></p>
-            <label for="music-volume">Musiqa balandligi <output id="music-level" for="music-volume"></output></label>
-            <input id="music-volume" type="range" min="0" max="100" value="25">
-            <label class="check-option"><input id="music-loop" type="checkbox"> Video oxirigacha takrorlash</label>
-            <button type="button" id="remove-music" class="button secondary">Musiqani olib tashlash</button>
-          </div>
-        </fieldset>
         <details id="youtube-controls" class="youtube-controls">
           <summary>YouTube’ga avtomatik yuklash</summary>
           <div class="youtube-options">
@@ -98,12 +97,11 @@
               <label for="youtube-audience">Bolalar uchun mo‘ljallanganmi?</label>
               <select id="youtube-audience"><option value="">Auditoriyani tanlang</option><option value="yes">Ha</option><option value="no">Yo‘q</option></select>
               <label class="check-option"><input id="youtube-auto" type="checkbox"> MP4 tayyor bo‘lganda yuklash</label>
-              <button type="button" id="upload-youtube" class="button secondary" disabled>Tayyor MP4’ni YouTube’ga yuklash</button>
             </fieldset>
           </div>
         </details>
         <a id="youtube-result" class="detail youtube-result" target="_blank" rel="noopener noreferrer" hidden>YouTube Studio’da ko‘rish ↗</a>
-        <button type="button" id="render" class="button primary" disabled>MP4 tayyorlash</button>
+        <button type="button" id="render" class="button secondary" disabled>MP4 tayyorlash</button>
         <div id="render-progress" hidden>
           <label for="progress" id="render-stage">Video kodlanmoqda</label>
           <progress id="progress" max="1" value="0"></progress>

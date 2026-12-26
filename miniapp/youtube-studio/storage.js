@@ -26,3 +26,5 @@ export const saveProjects = projects => transaction('projects', 'readwrite', tx 
 export const loadExport = id => transaction('exports', 'readonly', tx => tx.objectStore('exports').get(id));
 export const saveExport = (id, value) => transaction('exports', 'readwrite', tx => tx.objectStore('exports').put(value, id));
 export const removeExport = id => transaction('exports', 'readwrite', tx => tx.objectStore('exports').delete(id));
+export const loadYoutubeUpload = key => loadExport('youtube-result:' + key);
+export const saveYoutubeUpload = (key, result) => saveExport('youtube-result:' + key, result);

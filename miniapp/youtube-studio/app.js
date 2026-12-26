@@ -1,4 +1,4 @@
-import { loadProjects, saveProjects, loadExport, saveExport, removeExport } from './storage.js';
+import { loadProjects, saveProjects, loadExport, saveExport, removeExport, loadYoutubeUpload, saveYoutubeUpload } from './storage.js';
 import { parseReelPackage } from './engine/reels-package.js';
 import { MUSIC_KEY, subtitleFile, validateReel } from './engine/reels-model.js';
 import {
@@ -7,6 +7,8 @@ import {
 } from './engine/reels-render.js';
 import { audible } from './engine/reels-voice.js';
 import { normalizeYoutube } from './engine/reels-youtube.js';
+import { DEFAULT_CLIENT_ID, validClientId, loadIdentity, connectYoutube } from './youtube-auth.js';
+import { youtubeMetadata, uploadYoutube } from './youtube-upload.js';
 
 const elements = Object.fromEntries(Array.from(document.querySelectorAll('[id]'), element => [element.id, element]));
 const exampleButtons = Array.from(document.querySelectorAll('[data-example]'));
@@ -21,6 +23,17 @@ let playing = null;
 let busy = false;
 let aborter = null;
 let audioTarget = null;
+let identity = null;
+let identityLoading = false;
+let youtubeSession = null;
+let sessionTimer = 0;
+let youtubeResult = null;
+let pendingUpload = null;
+let uploading = false;
+const clientIdStorage = 'youtube-studio:oauth-client';
+
+const youtubeKey = item => `${item.id}:${item.audioRevision ?? 0}:${item.quality}`;
+const connected = () => Boolean(youtubeSession && youtubeSession.expiresAt > Date.now() + 15_000);
 
 function report(message = '', error = false) {
   elements.status.textContent = message;
@@ -56,7 +69,14 @@ function refreshControls() {
   elements.details.disabled = busy || !loaded;
   elements.play.disabled = busy;
   elements.seek.disabled = busy;
-  elements.music.disabled = busy || !loaded;
+  elements['music-settings'].disabled = busy || !loaded;
+  elements['connect-youtube'].disabled = busy || identityLoading;
+  elements['youtube-client'].disabled = busy;
+  elements['youtube-settings'].disabled = busy || !loaded || !connected();
+  elements['upload-youtube'].disabled = busy || !output || !connected() || Boolean(youtubeResult);
+  elements['youtube-auto'].disabled = Boolean(youtubeResult);
+  elements.render.textContent = elements['youtube-auto'].checked && connected() && !youtubeResult
+    ? 'MP4 tayyorlash va YouTube’ga yuklash' : 'MP4 tayyorlash';
   for (const button of [...exampleButtons, ...elements.projects.querySelectorAll('button'), ...elements.scenes.querySelectorAll('button')]) {
     button.disabled = busy;
   }
@@ -190,8 +210,36 @@ function renderScenes() {
   elements['audio-summary'].textContent = silent ? 'Nutqsiz vizual loyiha.' :
     voices ? `Sahna ovozi · ${voices}/${active.project.scenes.length}` :
       'Sahna ovozini alohida qo‘shing yoki subtitr bilan eksport qiling.';
-  elements.music.hidden = active.project.mode !== 'visual';
-  elements.music.textContent = prepared.buffers[MUSIC_KEY] ? 'Fon audiosini almashtirish' : 'Fon audio faylini tanlash';
+  renderMusic();
+}
+
+function renderMusic() {
+  const track = active.project.musicTrack;
+  const file = active.audio[MUSIC_KEY];
+  elements['music-settings'].hidden = false;
+  elements.music.textContent = file ? 'Musiqani almashtirish' : 'Musiqa qo‘shish';
+  elements['music-track'].hidden = !file;
+  elements['music-name'].textContent = file?.name || 'Paketdagi musiqa';
+  elements['music-volume'].value = Math.round((track?.volume ?? .25) * 100);
+  elements['music-level'].value = elements['music-volume'].value + '%';
+  elements['music-loop'].checked = track?.loop === true;
+}
+
+function showYoutubeResult(result) {
+  youtubeResult = result;
+  const link = elements['youtube-result'];
+  link.hidden = !result;
+  if (result) {
+    elements['youtube-auto'].checked = false;
+    link.href = 'https://studio.youtube.com/video/' + encodeURIComponent(result.id) + '/edit';
+  } else link.removeAttribute('href');
+}
+
+async function refreshYoutubeResult() {
+  const key = youtubeKey(active);
+  showYoutubeResult(null);
+  const result = await loadYoutubeUpload(key);
+  if (youtubeKey(active) === key) showYoutubeResult(result);
 }
 
 function setOutput(file) {
@@ -215,6 +263,8 @@ async function openProject(item) {
   prepared = { images, buffers, rows };
   localStorage.setItem('youtube-studio:last-project', item.id);
   setOutput(stored?.quality === item.quality && stored?.audioRevision === (item.audioRevision ?? 0) ? stored.file : null);
+  elements['youtube-auto'].checked = false;
+  await refreshYoutubeResult();
   for (const key of ['title', 'description', 'tags']) elements[key].value = item.info[key];
   elements.quality.value = item.quality;
   elements.format.textContent = `${project.format} · ${project.fps} fps · ${project.scenes.length} sahna`;
@@ -262,14 +312,22 @@ async function addAudio(target, file) {
   report('Audio tekshirilmoqda…');
   const decoded = await decodeAudio({ [target]: file });
   if (!audible(decoded[target])) throw Error('Audio faylida eshitiladigan ovoz yo‘q.');
-  const project = target === MUSIC_KEY && !active.project.musicTrack
-    ? validateReel({ ...active.project, musicTrack: { startMs: 0, volume: .75 } })
+  const previous = active.project.musicTrack;
+  const project = target === MUSIC_KEY
+    ? validateReel({ ...active.project, musicTrack: {
+      startMs: (previous?.startMs ?? 0) < decoded[target].duration * 1000 ? previous?.startMs ?? 0 : 0,
+      volume: previous?.volume ?? .25, loop: previous?.loop ?? true,
+    } })
     : active.project;
   const buffers = { ...prepared.buffers, ...decoded };
+  await updateAudio(project, { ...active.audio, [target]: file }, buffers);
+  report(target === MUSIC_KEY ? 'Fon musiqasi saqlandi.' : 'Sahna ovozi saqlandi.');
+}
+
+async function updateAudio(project, audio, buffers) {
   const rows = audioTimeline(project, buffers);
-  if (target === MUSIC_KEY) assertMusic(project, buffers, rows.at(-1).endMs);
   const updated = {
-    ...active, project, audio: { ...active.audio, [target]: file },
+    ...active, project, audio,
     audioRevision: (active.audioRevision ?? 0) + 1,
   };
   await saveProjects([updated]);
@@ -277,11 +335,32 @@ async function addAudio(target, file) {
   projects[index] = active = updated;
   prepared = { ...prepared, buffers, rows };
   setOutput(null);
+  await refreshYoutubeResult();
   elements.seek.max = rows.at(-1).endMs;
   renderScenes();
   draw(position);
   await removeExport(active.id);
-  report('Audio saqlandi.');
+}
+
+async function reviseMusic() {
+  const musicTrack = {
+    ...active.project.musicTrack,
+    volume: Number(elements['music-volume'].value) / 100,
+    loop: elements['music-loop'].checked,
+  };
+  const project = validateReel({ ...active.project, musicTrack });
+  await updateAudio(project, active.audio, prepared.buffers);
+  report('Musiqa sozlamalari saqlandi.');
+}
+
+async function removeMusic() {
+  const audio = { ...active.audio };
+  const buffers = { ...prepared.buffers };
+  delete audio[MUSIC_KEY];
+  delete buffers[MUSIC_KEY];
+  const project = validateReel({ ...active.project, musicTrack: undefined });
+  await updateAudio(project, audio, buffers);
+  report('Fon musiqasi olib tashlandi.');
 }
 
 function progress(label, value = 0) {
@@ -289,7 +368,111 @@ function progress(label, value = 0) {
   elements.progress.value = value;
 }
 
+async function prepareIdentity() {
+  if (identity || identityLoading) return;
+  identityLoading = true;
+  refreshControls();
+  try {
+    identity = await loadIdentity();
+  } catch (error) {
+    elements['youtube-connection'].textContent = error.message;
+  } finally {
+    identityLoading = false;
+    refreshControls();
+  }
+}
+
+function disconnectYoutube(message = '') {
+  clearTimeout(sessionTimer);
+  youtubeSession = null;
+  elements['youtube-auto'].checked = false;
+  elements['connect-youtube'].textContent = 'YouTube kanaliga ulanish';
+  elements['youtube-connection'].textContent = message;
+}
+
+async function signInYoutube() {
+  if (connected()) {
+    pendingUpload = null;
+    disconnectYoutube('YouTube ulanishi uzildi.');
+    return;
+  }
+  if (!identity) {
+    await prepareIdentity();
+    return;
+  }
+  const clientId = elements['youtube-client'].value.trim();
+  youtubeSession = await connectYoutube(identity, clientId);
+  localStorage.setItem(clientIdStorage, clientId);
+  elements['connect-youtube'].textContent = 'YouTube ulanishini uzish';
+  elements['youtube-connection'].textContent = 'YouTube yuklashga ulandi.';
+  clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => {
+    disconnectYoutube('Google ulanish muddati tugadi. Qayta ulaning.');
+    refreshControls();
+  }, Math.max(0, youtubeSession.expiresAt - Date.now() - 15_000));
+}
+
+function requestedUpload() {
+  if (!connected()) throw Error('Avval YouTube kanaliga ulaning.');
+  return youtubeMetadata(active.info, elements['youtube-visibility'].value, elements['youtube-audience'].value);
+}
+
+async function transferToYoutube(metadata, signal) {
+  if (!connected()) throw Error('MP4 tayyor. YouTube kanaliga qayta ulanib yuklang.');
+  uploading = true;
+  const key = youtubeKey(active);
+  const file = output;
+  const operation = async () => {
+    const stored = youtubeResult ?? await loadYoutubeUpload(key);
+    if (stored) {
+      showYoutubeResult(stored);
+      report('Bu video YouTube’ga avval yuklangan.');
+      return;
+    }
+    if (!connected()) throw Error('YouTube kanaliga qayta ulaning.');
+    const context = JSON.stringify(metadata);
+    const resume = pendingUpload?.key === key && pendingUpload.file === file && pendingUpload.context === context
+      ? pendingUpload.url : null;
+    progress('YouTube’ga yuklanmoqda…');
+    const result = await uploadYoutube(file, {
+      token: youtubeSession.token, metadata, signal, resume,
+      onSession: url => { pendingUpload = url ? { key, file, context, url } : null; },
+      onProgress: value => progress(`YouTube’ga yuklanmoqda · ${Math.round(value * 100)}%`, value),
+    });
+    pendingUpload = null;
+    elements['youtube-auto'].checked = false;
+    showYoutubeResult(result);
+    await saveYoutubeUpload(key, result).catch(() => {});
+    const privacy = { private: 'shaxsiy', unlisted: 'havolasi borlar uchun', public: 'hamma uchun' };
+    report(`Video YouTube’ga yuklandi · ${privacy[result.visibility] ?? 'ko‘rinishini YouTube Studio’da tekshiring'}.`);
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request('youtube-studio:upload:' + key, { signal }, operation);
+    else await operation();
+  } finally {
+    uploading = false;
+  }
+}
+
+async function uploadPrepared() {
+  const metadata = requestedUpload();
+  aborter = new AbortController();
+  const signal = aborter.signal;
+  elements['render-progress'].hidden = false;
+  elements.cancel.disabled = false;
+  try {
+    await transferToYoutube(metadata, signal);
+  } catch (error) {
+    if (!signal.aborted) throw error;
+    report('Yuklash to‘xtatildi. Tayyor MP4 saqlandi.');
+  } finally {
+    aborter = null;
+    elements['render-progress'].hidden = true;
+  }
+}
+
 async function render() {
+  const upload = elements['youtube-auto'].checked && !youtubeResult ? requestedUpload() : null;
   const { project, quality } = active;
   const { buffers, images, rows } = prepared;
   assertMusic(project, buffers, rows.at(-1).endMs);
@@ -302,6 +485,7 @@ async function render() {
   elements.cancel.disabled = false;
   report('');
   progress('Video kadrlari kodlanmoqda…');
+  let transferStarted = false;
   try {
     let result;
     const args = { canvas: surface, project, images, buffers, signal,
@@ -332,9 +516,13 @@ async function render() {
     } catch {
       report('MP4 tayyor. Brauzerda saqlash imkoni bo‘lmadi, faylni yuklab oling.', true);
     }
+    if (upload) {
+      transferStarted = true;
+      await transferToYoutube(upload, signal);
+    }
   } catch (error) {
     if (!signal.aborted) throw error;
-    report('Eksport bekor qilindi.');
+    report(transferStarted ? 'Yuklash to‘xtatildi. Tayyor MP4 saqlandi.' : 'Eksport bekor qilindi.');
   } finally {
     aborter = null;
     elements['render-progress'].hidden = true;
@@ -344,15 +532,19 @@ async function render() {
 
 async function updateDetails() {
   if (!active) return;
+  const edited = active;
   const changedQuality = active.quality !== elements.quality.value;
-  active.quality = elements.quality.value;
-  active.info = Object.fromEntries(['title', 'description', 'tags'].map(key => [key, elements[key].value]));
+  edited.quality = elements.quality.value;
+  edited.info = Object.fromEntries(['title', 'description', 'tags'].map(key => [key, elements[key].value]));
+  const saved = saveProjects([edited]);
   if (changedQuality) {
     setOutput(null);
     refreshControls();
+    await refreshYoutubeResult();
+    refreshControls();
   }
   renderLibrary();
-  await saveProjects([active]);
+  await saved;
 }
 
 elements.import.addEventListener('change', () => {
@@ -388,10 +580,32 @@ elements.play.addEventListener('click', play);
 elements.seek.addEventListener('input', () => { stop(); draw(Number(elements.seek.value)); });
 elements.music.addEventListener('click', () => chooseAudio(MUSIC_KEY));
 elements.audio.addEventListener('change', () => work(() => addAudio(audioTarget, elements.audio.files[0])));
+elements['music-volume'].addEventListener('input', () => {
+  elements['music-level'].value = elements['music-volume'].value + '%';
+});
+elements['music-volume'].addEventListener('change', () => work(reviseMusic));
+elements['music-loop'].addEventListener('change', () => work(reviseMusic));
+elements['remove-music'].addEventListener('click', () => work(removeMusic));
+elements['youtube-client'].value = localStorage.getItem(clientIdStorage) || DEFAULT_CLIENT_ID;
+elements['youtube-client'].addEventListener('change', () => {
+  const clientId = elements['youtube-client'].value.trim();
+  pendingUpload = null;
+  disconnectYoutube();
+  if (validClientId(clientId)) localStorage.setItem(clientIdStorage, clientId);
+  else localStorage.removeItem(clientIdStorage);
+  refreshControls();
+});
+elements['youtube-controls'].addEventListener('toggle', () => {
+  if (elements['youtube-controls'].open) prepareIdentity();
+});
+elements['connect-youtube'].addEventListener('click', () => work(signInYoutube));
+elements['youtube-auto'].addEventListener('change', refreshControls);
+elements['upload-youtube'].addEventListener('click', () => work(uploadPrepared));
 elements.render.addEventListener('click', () => work(render));
 elements.cancel.addEventListener('click', () => {
   elements.cancel.disabled = true;
   aborter?.abort();
+  if (uploading) progress('Yuklash to‘xtatilmoqda…', elements.progress.value);
 });
 elements.settings.addEventListener('change', () => updateDetails().catch(error => report(error.message, true)));
 elements.download.addEventListener('click', () => download(output, filename() + '.mp4'));

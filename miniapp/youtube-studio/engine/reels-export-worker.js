@@ -23,8 +23,8 @@ self.onmessage=async({data})=>{
    if(!audio)return;
    for(const [index,span] of data.spans.entries()){
     const samples=await new Promise(resolve=>{audioReply={index,resolve};self.postMessage({type:'audio-request',index});});
-    if(samples.length!==span.length)throw Error('Audio bölak uzunligi xato.');
-    for(let i=0;i<samples.length;i+=4800){const sample=new lib.AudioSample({data:samples.subarray(i,i+4800),format:'f32',numberOfChannels:1,sampleRate:48000,timestamp:(span.start+i)/48000});try{await audio.add(sample)}finally{sample.close()}}
+    if(samples.length!==span.length*2)throw Error('Audio bölak uzunligi xato.');
+    for(let i=0;i<span.length;i+=4800){const sample=new lib.AudioSample({data:samples.subarray(i*2,(i+4800)*2),format:'f32',numberOfChannels:2,sampleRate:48000,timestamp:(span.start+i)/48000});try{await audio.add(sample)}finally{sample.close()}}
    }
    audio.close();
   })().catch(e=>{failure=e;output.cancel().catch(()=>{})});

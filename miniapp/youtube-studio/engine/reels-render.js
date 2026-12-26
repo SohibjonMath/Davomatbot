@@ -5,8 +5,12 @@ import {drawScienceCaption} from './reels-science-caption.js?v=1';
 import {verifyExport} from './reels-export-check.js?v=20261127-notation-v41';
 import {BOARD,drawBoard,checkBoard,boardBounds} from './reels-board.js?v=20261214-geometry-v1&adaptive=1&sharp=1&lessonState=1';
 import {latexBreaks} from './reels-math-wrap.js?v=20261124-board-flow-v15';
-import {hasSoundtrack,soundtrackSamples} from './reels-soundtrack.js?v=20261127-notation-v41';
-export {checkBoard,hasSoundtrack};
+import {hasSoundtrack as hasBuiltInSoundtrack,soundtrackSamples} from './reels-soundtrack.js?v=20261127-notation-v41';
+export {checkBoard};
+export function hasSoundtrack(project){return hasBuiltInSoundtrack(project)&&(!project.musicTrack||project.soundtrack.effects);}
+function soundtrackProject(project){
+ return project.musicTrack?{...project,soundtrack:{...project.soundtrack,music:false}}:project;
+}
 let mathReady;
 async function mathJax(){
  if(!mathReady)mathReady=(async()=>{
@@ -127,31 +131,49 @@ export async function decodeAudio(files,Context=globalThis.AudioContext){
  const buffers=Object.create(null);if(!Object.keys(files).length)return buffers;
  const ctx=new Context();
  try{for(const [id,file] of Object.entries(files)){
-  if(file.size>12*1024*1024)throw Error('Audio 12 MB dan katta.');
+  const music=id===MUSIC_KEY,maxBytes=(music?32:12)*1024*1024,seconds=music?600:MAX_SCENE_SECONDS;
+  if(file.size>maxBytes)throw Error(`Audio fayli ${maxBytes/1048576} MB dan katta.`);
   const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
-  if(!Number.isFinite(buffer.duration)||buffer.duration<=0||buffer.duration>(id===MUSIC_KEY?180:MAX_SCENE_SECONDS))throw Error('Ovoz ('+id+') davomiyligi xato yoki '+MAX_SCENE_SECONDS+' soniyadan uzun.');
+  if(!Number.isFinite(buffer.duration)||buffer.duration<=0||buffer.duration>seconds)throw Error(`Audio davomiyligi xato yoki ${seconds} soniyadan uzun.`);
   if(id===MUSIC_KEY){let audible=false;for(let c=0;c<buffer.numberOfChannels&&!audible;c++){const samples=buffer.getChannelData(c);for(let i=0;i<samples.length;i++){if(Math.abs(samples[i])>.003){audible=true;break;}}}if(!audible)throw Error('Musiqa faylida eşitiladigan ovoz yöq.');}buffers[id]=id===MUSIC_KEY?buffer:polishVoice(ctx,buffer);
  }}finally{await ctx.close()}
  return buffers;
 }
 export const audioTimeline=(project,buffers)=>timeline(project,Object.fromEntries(Object.entries(buffers).filter(([k])=>k!==MUSIC_KEY).map(([k,b])=>[k,b.duration])));
-export function musicGain(project,t,total){const clamp=x=>Math.max(0,Math.min(1,x));return (project.musicTrack?.volume??.85)*clamp(t/.35)*clamp((total-t)/1.3);}
-export function assertMusic(project,buffers,total){if(project.universal&&!project.musicTrack)throw Error('Universal video uçun musiqa majburiy.');if(!project.musicTrack)return;const b=buffers[MUSIC_KEY];if(!b)throw Error('Musiqa faylini yuklang.');if(project.universal&&project.musicTrack.volume<=0)throw Error('Musiqa balandligi nol bölmasin.');if(!narratedScience(project)&&b.duration*1000+30<project.musicTrack.startMs+total)throw Error('Musiqa video uçun qisqa. Uzunroq fayl tanlang.');}
+export function musicGain(project,t,total){
+ const clamp=x=>Math.max(0,Math.min(1,x));
+ return (project.musicTrack?.volume??.85)*clamp(t/Math.min(.35,total/2))*clamp((total-t)/Math.min(1.3,total/2));
+}
+export function assertMusic(project,buffers,total){
+ const track=project.musicTrack,b=buffers[MUSIC_KEY];
+ if(!track&&!project.universal)return;
+ if(!track||!b)throw Error('Musiqa faylini qo‘shing.');
+ if(track.startMs>=b.duration*1000)throw Error('Musiqa boshlanish vaqti fayldan tashqarida.');
+ if(project.universal&&track.volume<=0)throw Error('Universal video uchun musiqa balandligi nol bo‘lmasin.');
+ if(project.universal&&!track.loop&&b.duration*1000+30<track.startMs+total)throw Error('Musiqa qisqa. Takrorlashni yoqing yoki uzunroq audio qo‘shing.');
+}
 function scheduleMusic(ctx,dest,project,buffer,offset,length,total,start=0){
- if(!project?.musicTrack||!buffer||length<=0)return null;
- const seek=project.musicTrack.startMs/1000+offset;if(seek>=buffer.duration)return null;
- if(narratedScience(project)){total=Math.min(total,buffer.duration-project.musicTrack.startMs/1000);length=Math.min(length,total-offset);if(length<=0)return null;}
+ const track=project?.musicTrack;
+ if(!track||!buffer||!track.volume)return null;
+ const first=track.startMs/1000,available=buffer.duration-first;
+ if(available<=0)return null;
+ if(!track.loop)total=Math.min(total,available);
+ length=Math.min(length,total-offset);
+ if(length<=0)return null;
+ const seek=first+(track.loop?offset%available:offset);
  const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;src.connect(gain);gain.connect(dest);
+ if(track.loop){src.loop=true;src.loopStart=first;src.loopEnd=buffer.duration;}
  gain.gain.setValueAtTime(musicGain(project,offset,total),start);
- const end=offset+length;for(const t of [.35,total-1.3,end].filter(t=>t>offset&&t<=end).sort((a,b)=>a-b))gain.gain.linearRampToValueAtTime(musicGain(project,t,total),start+t-offset);
- src.start(start,seek,Math.min(length,buffer.duration-seek));return src;
+ const end=offset+length,fadeIn=Math.min(.35,total/2),fadeOut=Math.min(1.3,total/2);
+ for(const t of [fadeIn,total-fadeOut,end].filter(t=>t>offset&&t<=end))gain.gain.linearRampToValueAtTime(musicGain(project,t,total),start+t-offset);
+ src.start(start,seek,length);return src;
 }
 export function playAudio(ctx,rows,buffers,offset=0,destination=ctx.destination,project=null){
  const nodes=[],total=rows.at(-1).endMs,tracks=[];
  for(const row of rows){
   const voice=buffers[row.scene.id],seek=Math.max(0,(offset-row.startMs)/1000);if(seek>=row.durationMs/1000)continue;
   if(voice&&seek<voice.duration)tracks.push({row,buffer:voice,seek});
-  if(hasSoundtrack(project)){const rate=ctx.sampleRate,len=Math.max(1,Math.ceil(row.durationMs*rate/1000)),b=ctx.createBuffer(1,len,rate);b.getChannelData(0).set(soundtrackSamples(project,row,len,rate,total,voice?.duration||0));tracks.push({row,buffer:b,seek});}
+  if(hasSoundtrack(project)){const rate=ctx.sampleRate,len=Math.max(1,Math.ceil(row.durationMs*rate/1000)),b=ctx.createBuffer(1,len,rate);b.getChannelData(0).set(soundtrackSamples(soundtrackProject(project),row,len,rate,total,voice?.duration||0));tracks.push({row,buffer:b,seek});}
  }
  const start=ctx.currentTime+.06;
  const music=scheduleMusic(ctx,destination,project,buffers[MUSIC_KEY],offset/1000,(total-offset)/1000,total/1000,start);if(music)nodes.push(music);
@@ -189,9 +211,16 @@ export async function exportDeterministic({canvas,project,images,buffers,signal,
     if(data.type==='progress'){watchdog();progress?.(data.value);}
     else if(data.type==='audio-request'){
      watchdog();const span=spans[data.index];if(!span){finish(reject,Error('Audio bölak indeksi xato.'));return;}
-     (async()=>{const ctx=new OfflineAudioContext(1,Math.max(1,span.length),48000),b=buffers[span.id];if(b){const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(0);}
+     (async()=>{const ctx=new OfflineAudioContext(2,Math.max(1,span.length),48000),b=buffers[span.id];if(b){const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(0);}
       scheduleMusic(ctx,ctx.destination,project,buffers[MUSIC_KEY],span.start/48000,span.length/48000,rows.at(-1).endMs/1000);
-      const samples=(await ctx.startRendering()).getChannelData(0).slice();if(hasSoundtrack(project)){const bed=soundtrackSamples(project,rows[data.index],samples.length,48000,rows.at(-1).endMs,b?.duration||0);for(let i=0;i<samples.length;i++)samples[i]=Math.max(-.98,Math.min(.98,samples[i]+bed[i]));}if(!done){watchdog();worker.postMessage({type:'audio-data',index:data.index,samples},[samples.buffer]);}
+      const mix=await ctx.startRendering(),left=mix.getChannelData(0),right=mix.getChannelData(1),samples=new Float32Array(span.length*2);
+      const bed=hasSoundtrack(project)?soundtrackSamples(soundtrackProject(project),rows[data.index],span.length,48000,rows.at(-1).endMs,b?.duration||0):null;
+      for(let i=0;i<span.length;i++){
+       const effect=bed?.[i]??0;
+       samples[i*2]=Math.max(-.98,Math.min(.98,left[i]+effect));
+       samples[i*2+1]=Math.max(-.98,Math.min(.98,right[i]+effect));
+      }
+      if(!done){watchdog();worker.postMessage({type:'audio-data',index:data.index,samples},[samples.buffer]);}
      })().catch(e=>finish(reject,e));
     }
     else if(data.type==='error')finish(reject,Error(data.message));

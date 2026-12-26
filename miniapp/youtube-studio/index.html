@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <meta charset="utf-8">
   <base href="/youtube-studio/">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>YouTube video studiyasi</title>
@@ -64,7 +64,40 @@
         </fieldset>
         <p id="audio-summary" class="detail" hidden></p>
         <input id="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
-        <button type="button" id="music" class="button secondary" hidden>Fon audio faylini tanlash</button>
+        <fieldset id="music-settings" class="music-settings" hidden>
+          <legend>Fon musiqasi</legend>
+          <button type="button" id="music" class="button secondary">Musiqa qo‘shish</button>
+          <div id="music-track" hidden>
+            <p id="music-name" class="detail"></p>
+            <label for="music-volume">Musiqa balandligi <output id="music-level" for="music-volume"></output></label>
+            <input id="music-volume" type="range" min="0" max="100" value="25">
+            <label class="check-option"><input id="music-loop" type="checkbox"> Video oxirigacha takrorlash</label>
+            <button type="button" id="remove-music" class="button secondary">Musiqani olib tashlash</button>
+          </div>
+        </fieldset>
+        <details id="youtube-controls" class="youtube-controls">
+          <summary>YouTube’ga avtomatik yuklash</summary>
+          <div class="youtube-options">
+            <button type="button" id="connect-youtube" class="button secondary" disabled>YouTube kanaliga ulanish</button>
+            <p id="youtube-connection" class="detail" role="status"></p>
+            <details class="youtube-setup">
+              <summary>Google OAuth sozlamasi</summary>
+              <label for="youtube-client">OAuth Client ID</label>
+              <input id="youtube-client" type="text" autocomplete="off" spellcheck="false" maxlength="180">
+              <p class="detail">Google Cloud’da YouTube Data API v3 yoqilgan bo‘lishi va sayt manzili ruxsat etilgan JavaScript manzillariga qo‘shilishi kerak.</p>
+              <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Google Cloud sozlamalari ↗</a>
+            </details>
+            <fieldset id="youtube-settings" disabled>
+              <label for="youtube-visibility">Video ko‘rinishi</label>
+              <select id="youtube-visibility"><option value="private">Shaxsiy</option><option value="unlisted">Havolasi borlar uchun</option><option value="public">Hamma uchun</option></select>
+              <label for="youtube-audience">Bolalar uchun mo‘ljallanganmi?</label>
+              <select id="youtube-audience"><option value="">Auditoriyani tanlang</option><option value="yes">Ha</option><option value="no">Yo‘q</option></select>
+              <label class="check-option"><input id="youtube-auto" type="checkbox"> MP4 tayyor bo‘lganda yuklash</label>
+              <button type="button" id="upload-youtube" class="button secondary" disabled>Tayyor MP4’ni YouTube’ga yuklash</button>
+            </fieldset>
+          </div>
+        </details>
+        <a id="youtube-result" class="detail youtube-result" target="_blank" rel="noopener noreferrer" hidden>YouTube Studio’da ko‘rish ↗</a>
         <button type="button" id="render" class="button primary" disabled>MP4 tayyorlash</button>
         <div id="render-progress" hidden>
           <label for="progress" id="render-stage">Video kodlanmoqda</label>

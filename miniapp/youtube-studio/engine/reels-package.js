@@ -108,7 +108,7 @@ export async function parseReelPackage(file){
   if(row.audio!=null&&(typeof row.audio!=='object'||Array.isArray(row.audio)))fail('Audio xaritasi xato.');
   const audioMetadataRemoved=isMusicMetadataOnly(row.audio,project,entries,prefix);
   for(const [id,path] of Object.entries(audioMetadataRemoved?{}:row.audio??{})){
-   if(!sceneIds.has(id)&&!(id===MUSIC_KEY&&project.mode==='visual'&&project.musicTrack))fail('Audio sahnasi topilmadi: '+id);audio[id]=await getMedia(path,'audio');
+   if(!sceneIds.has(id)&&!(id===MUSIC_KEY&&project.musicTrack))fail('Audio sahnasi topilmadi: '+id);audio[id]=await getMedia(path,'audio');
   }
   for(const o of project.scenes.flatMap(s=>s.objects).filter(o=>o.type==='image')){
    if(!Object.hasOwn(assets,o.asset))assets[o.asset]=await getMedia(o.asset,'image');

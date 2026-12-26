@@ -202,7 +202,11 @@ export function validateReel(input){
  if(input.scienceSubject!==undefined){assert(visual&&['math','physics','chemistry','biology'].includes(input.scienceSubject),'Ilmiy video fani xato.');out.scienceSubject=input.scienceSubject;if(out.silent===false)assertNarratedScience(out);}
  if(input.scienceStoryVersion!==undefined){assert([7,8].includes(input.scienceStoryVersion)&&narratedScience(out)&&!out.universal,'Ilmiy hikoya versiyasi xato.');out.scienceStoryVersion=input.scienceStoryVersion;}
  if(mode==='visual'&&input.cinematic!==undefined){assert(typeof input.cinematic==='boolean','Video kirish/yakun sozlamasi xato.');out.cinematic=input.cinematic;}
- if(mode==='visual'&&input.musicTrack!==undefined){const track=input.musicTrack;assert(object(track)&&finite(track.startMs,0,180000)&&finite(track.volume,0,1),'Musiqa sozlamasi xato.');out.musicTrack=clean(track,['startMs','volume']);}
+ if(input.musicTrack!==undefined){
+  const track=input.musicTrack;
+  assert(object(track)&&finite(track.startMs,0,180000)&&finite(track.volume,0,1)&&(track.loop===undefined||typeof track.loop==='boolean'),'Musiqa sozlamasi xato.');
+  out.musicTrack=clean(track,['startMs','volume','loop']);
+ }
  if(mode==='visual'&&input.soundtrack!==undefined){assert(object(input.soundtrack)&&typeof input.soundtrack.music==='boolean'&&typeof input.soundtrack.effects==='boolean','Fon ovozi xato.');out.soundtrack=clean(input.soundtrack,['music','effects']);}
  if(out.sourceQuestion!==undefined){out.sourceQuestion=stripQuestionNumber(out.sourceQuestion);if(!out.sourceQuestion)delete out.sourceQuestion;}
  return out;

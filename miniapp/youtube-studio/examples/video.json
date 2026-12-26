@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "title": "Kasrlarni qo‘shish",
+  "language": "uz",
+  "mode": "lesson",
+  "format": "16:9",
+  "theme": "board",
+  "fps": 30,
+  "answer": "Yarimga chorakni qo‘shsak, uch chorak chiqadi.",
+  "scenes": [
+    {
+      "id": "savol",
+      "type": "problem",
+      "narration": "Yarim bilan chorakning yig‘indisi nechaga teng?",
+      "subtitle": "Yarim bilan chorakni qo‘shamiz.",
+      "durationMs": 2500,
+      "objects": [
+        {"id": "izoh", "type": "text", "value": "Yarim bilan chorakni qo‘shamiz.", "position": {"x": 0.3, "y": 0.25}, "size": 0.42, "color": "ink"},
+        {"id": "formula", "type": "formula", "value": "\\frac12+\\frac14=\\;?", "position": {"x": 0.3, "y": 0.48}, "size": 0.26, "color": "accent"}
+      ],
+      "animations": [
+        {"target": "formula", "action": "write", "startMs": 260, "durationMs": 900}
+      ]
+    },
+    {
+      "id": "javob",
+      "type": "answer",
+      "narration": "Ikkala kasrni to‘rt maxrajga keltiramiz. Ikki chorak va bir chorak uch chorakka teng.",
+      "subtitle": "2/4 + 1/4 = 3/4",
+      "durationMs": 3500,
+      "objects": [
+        {"id": "qoida", "type": "text", "value": "Kasrlarni bir xil maxrajga keltiramiz.", "position": {"x": 0.3, "y": 0.25}, "size": 0.42, "color": "ink"},
+        {"id": "natija", "type": "formula", "value": "\\frac24+\\frac14=\\frac34", "position": {"x": 0.3, "y": 0.48}, "size": 0.27, "color": "answer"}
+      ],
+      "animations": [
+        {"target": "natija", "action": "write", "startMs": 420, "durationMs": 1200}
+      ]
+    }
+  ]
+}

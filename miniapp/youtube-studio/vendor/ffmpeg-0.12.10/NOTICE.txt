@@ -1,0 +1,4 @@
+FFmpeg.wasm single-thread core 0.12.10; GPL-2.0-or-later.
+Upstream source and build instructions: https://github.com/ffmpegwasm/ffmpeg.wasm
+Release: https://github.com/ffmpegwasm/ffmpeg.wasm/releases
+License: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html

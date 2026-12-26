@@ -1,0 +1,55 @@
+{
+  "format": "ustozone-reels",
+  "version": 1,
+  "projects": [
+    {
+      "id": "foiz-shorts",
+      "audio": {},
+      "project": {
+        "schemaVersion": 1,
+        "title": "20 foizni tez hisoblash",
+        "language": "uz",
+        "mode": "visual",
+        "format": "9:16",
+        "theme": "board",
+        "fps": 30,
+        "silent": true,
+        "answer": "240 ning 20 foizi 48.",
+        "scenes": [
+          {
+            "id": "savol",
+            "type": "problem",
+            "narration": "Ikki yuz qirqning yigirma foizi qancha?",
+            "subtitle": "240 ning 20 foizi qancha?",
+            "durationMs": 2500,
+            "objects": [
+              {"id": "savol-matn", "type": "text", "value": "20 foiz necha?", "position": {"x": 0.5, "y": 0.29}, "size": 0.56, "fontSize": 91, "color": "ink"},
+              {"id": "savol-formula", "type": "formula", "value": "240\\cdot20\\%=\\;?", "position": {"x": 0.5, "y": 0.47}, "size": 0.67, "color": "accent"},
+              {"id": "savol-belgi", "type": "polyline", "points": [[-0.95, 0], [0.95, 0]], "position": {"x": 0.5, "y": 0.6}, "size": 0.52, "color": "hint", "lineWidth": 4}
+            ],
+            "animations": [
+              {"target": "savol-formula", "action": "appear", "startMs": 220, "durationMs": 450},
+              {"target": "savol-belgi", "action": "draw", "startMs": 500, "durationMs": 700}
+            ]
+          },
+          {
+            "id": "yechim",
+            "type": "answer",
+            "narration": "Yigirma foiz bir taqsim beshga teng. Ikki yuz qirqni beshga bo‘lsak, qirq sakkiz chiqadi.",
+            "subtitle": "20% = 1/5. 240 ÷ 5 = 48.",
+            "durationMs": 3500,
+            "objects": [
+              {"id": "qoida", "type": "formula", "value": "20\\%=\\frac{1}{5}", "position": {"x": 0.5, "y": 0.3}, "size": 0.57, "color": "hint"},
+              {"id": "hisob", "type": "formula", "value": "240\\div5=48", "position": {"x": 0.5, "y": 0.53}, "size": 0.69, "color": "accent", "boxed": true},
+              {"id": "izoh", "type": "text", "value": "Beshta teng qismdan bittasi", "position": {"x": 0.5, "y": 0.69}, "size": 0.68, "fontSize": 49, "color": "ink"}
+            ],
+            "animations": [
+              {"target": "hisob", "action": "appear", "startMs": 800, "durationMs": 550},
+              {"target": "izoh", "action": "appear", "startMs": 1700, "durationMs": 450}
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
